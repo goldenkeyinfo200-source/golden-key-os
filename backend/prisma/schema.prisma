@@ -1066,3 +1066,31 @@ model EmployeeTraining {
   updatedAt DateTime @updatedAt
   @@index([employeeId])
 }
+
+
+// Official correspondence: only director approval allocates outgoing numbers.
+model OfficialLetter {
+  id String @id @default(cuid())
+  direction String // INCOMING | OUTGOING
+  status String @default("DRAFT") // DRAFT | PENDING | APPROVED | REJECTED | REGISTERED
+  companyId String?
+  year Int
+  number String? @unique
+  recipient String
+  subject String
+  content String @db.Text
+  externalNumber String?
+  attachmentUrl String?
+  verificationToken String? @unique
+  approvedAt DateTime?
+  approvedById String?
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([companyId, direction, createdAt])
+}
+
+model OfficialLetterSequence {
+  id String @id // company-scope + direction + year
+  lastValue Int @default(0)
+}

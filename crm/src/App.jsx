@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Mail,
   Landmark,
   LayoutDashboard,
   LogOut,
@@ -34,6 +35,7 @@ import { KioskDevicesPage } from './pages/KioskDevicesPage.jsx';
 import { UsersPage } from './pages/UsersPage.jsx';
 import { BranchesPage } from './pages/BranchesPage.jsx';
 import { ContractsPage } from './pages/ContractsPage.jsx';
+import { OfficialLettersPage } from './pages/OfficialLettersPage.jsx';
 import { FinancePage } from './pages/FinancePage.jsx';
 import { DebtorsPage } from './pages/DebtorsPage.jsx';
 import { ArchivePage } from './pages/ArchivePage.jsx';
@@ -59,6 +61,7 @@ const menu = [
   ['QR экранлар', MonitorSmartphone],
   ['Ходимлар', Users],
   ['Шартномалар', FileText],
+  ['Кирувчи ва чиқувчи хатлар', Mail],
   ['Молия', WalletCards],
   ['Қарздорлар', CircleDollarSign],
   ['Реклама статистикаси', BarChart3],
@@ -82,13 +85,14 @@ const MENU_ACCESS = {
     'Мурожаатлар',
     'Ижродаги ишлар',
     'Шартномалар',
+    'Кирувчи ва чиқувчи хатлар',
     'Молия',
     'Қарздорлар',
     'Архив',
   ],
   RECEPTION_MANAGER: ['Кредит калькулятори', 'Бош панель', 'Мурожаатлар', 'Нотариуслар', 'QR экранлар', 'Қарздорлар', 'Архив'],
   EXECUTOR: ['Бош панель', 'Ижродаги ишлар', 'Архив'],
-  LAWYER: ['Бош панель', 'Мурожаатлар', 'Шартномалар', 'Архив'],
+  LAWYER: ['Бош панель', 'Мурожаатлар', 'Шартномалар', 'Кирувчи ва чиқувчи хатлар', 'Архив'],
   ACCOUNTANT: ['Бош панель', 'Молия', 'Қарздорлар', 'Архив'],
   APPRAISAL_EMPLOYEE: ['Баҳолаш'],
   NOTARY: ['Нотариуслар'],
@@ -906,6 +910,9 @@ function Dashboard({ user, onLogout }) {
       return <ExecutionPage user={user} />;
     }
 
+    if (activeMenu === 'Кирувчи ва чиқувчи хатлар') {
+      return <OfficialLettersPage user={user} />;
+    }
     if (activeMenu === 'Шартномалар') {
       return <ContractsPage />;
     }

@@ -6,6 +6,8 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 
 import apiRouter from './routes/index.js';
+import officialLettersRouter from './routes/official-letters.js';
+import publicOfficialLettersRouter from './routes/public-official-letters.js';
 import bankOffersRouter from './routes/bank-offers.js';
 import banksRouter from './routes/banks.js';
 import telegramRouter from './routes/telegram.js';
@@ -151,6 +153,8 @@ app.get('/', (req, res) => {
 */
 
 app.use('/api', apiRouter);
+app.use('/api/official-letters', publicOfficialLettersRouter);
+app.use('/api/official-letters', officialLettersRouter);
 
 /*
   Алоҳида API маршрутлар
