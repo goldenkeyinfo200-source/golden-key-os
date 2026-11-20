@@ -105,7 +105,9 @@ router.get('/:id/pdf',async(req,res,next)=>{
    pdf.moveTo(L,H-43).lineTo(R,H-43).strokeColor('#ddd').lineWidth(.5).stroke();
    pdf.font('regular').fontSize(7).fillColor('#666').text('GOLDEN KEY INFO МЧЖ  •  Расмий электрон ҳужжат',L,H-36,{width:499,align:'center',lineBreak:false});
   };
-  const addPage=()=>{pdf.addPage({size:'A4',margin:48});drawHeader();drawFooter();};
+  // Reserve a smaller bottom margin for the fixed footer; PDFKit otherwise
+  // auto-creates a second page when writing footer text below y=794.
+  const addPage=()=>{pdf.addPage({size:'A4',margins:{top:48,left:48,right:48,bottom:18}});drawHeader();drawFooter();};
   addPage();
   pdf.font('regular').fontSize(9).fillColor('#222').text(`${new Date(l.approvedAt).toLocaleDateString('ru-RU')}    № ${l.number}`,L,161,{width:499});
   pdf.font('bold').fontSize(9.5);
