@@ -68,28 +68,82 @@ router.post('/:id/approve', async(req,res,next)=>{
  res.json(result);
  }catch(e){next(e)}
 });
+// Company letterhead details supplied by the organization.
+const company = {
+ name: '«GOLDEN KEY INFO» масъулияти чекланган жамияти',
+ address: 'Фарғона вилояти, Қўқон шаҳри, Туркистон кўчаси, 6-G',
+ bank: '«Hamkorbank» АТБ Қўқон бўлими', account: '2020 8000 8007 3423 9001',
+ mfo: '00083', tin: '304692047', phone: '+998 99 999 79 73',
+ email: 'goldenkeyinfo200@gmail.com', director: 'Таджибаев Азим Иркинджанович'
+};
 router.get('/:id/pdf',async(req,res,next)=>{
- try {const l=await prisma.officialLetter.findUnique({where:{id:req.params.id}});
- if(!l||!own(req,l))return fail(res,404,'Хат топилмади');
- if(l.direction!=='OUTGOING'||l.status!=='APPROVED'||!l.verificationToken)return fail(res,409,'PDF фақат директор тасдиғидан кейин чиқади');
- const base=(process.env.PUBLIC_BACKEND_URL||`${req.protocol}://${req.get('host')}`).replace(/\/$/,'');
- const url=`${base}/api/official-letters/verify/${l.verificationToken}`;
- const qr=await QRCode.toDataURL(url,{margin:1,width:220});
- res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition',`attachment; filename="${l.number}.pdf"`);
- const pdf=new PDFDocument({size:'A4',margin:52,bufferPages:true});pdf.pipe(res);pdf.registerFont('regular',font);pdf.registerFont('bold',bold);
- pdf.image(logo,52,42,{fit:[85,58]});pdf.font('bold').fontSize(15).fillColor('#b91c1c').text('GOLDEN KEY INFO',150,52);
- pdf.font('regular').fontSize(9).fillColor('#444').text('Масъулияти чекланган жамият',150,76);
- pdf.moveTo(52,112).lineTo(543,112).strokeColor('#b91c1c').lineWidth(2).stroke();
- pdf.font('regular').fontSize(10).fillColor('#222').text(`${new Date(l.approvedAt).toLocaleDateString('ru-RU')}    № ${l.number}`,52,130);
- pdf.font('bold').text(l.recipient,290,164,{width:250,align:'right'});
- pdf.font('bold').fontSize(12).text(l.subject,52,230,{width:490,align:'center'});
- pdf.font('regular').fontSize(11).text(l.content,52,275,{width:490,align:'justify',lineGap:5});
- const bottom=pdf.y+35;if(bottom>635)pdf.addPage();
- const y=Math.min(Math.max(pdf.y+25, 370), pdf.page.height-165);
- pdf.font('bold').fontSize(10).text('Директор __________________',52,y,{width:310});
- pdf.image(Buffer.from(qr.split(',')[1],'base64'),455,y-12,{width:85,height:85});
- pdf.font('regular').fontSize(7).fillColor('#666').text('Ҳақиқийлигини QR орқали текширинг',52,pdf.page.height-55,{width:490,align:'center'});
- pdf.end();
+ try {
+  const l=await prisma.officialLetter.findUnique({where:{id:req.params.id}});
+  if(!l||!own(req,l))return fail(res,404,'Хат топилмади');
+  if(l.direction!=='OUTGOING'||l.status!=='APPROVED'||!l.verificationToken)return fail(res,409,'PDF фақат директор тасдиғидан кейин чиқади');
+  const base=(process.env.PUBLIC_BACKEND_URL||`${req.protocol}://${req.get('host')}`).replace(/\/$/,'');
+  const url=`${base}/api/official-letters/verify/${l.verificationToken}`;
+  const qr=await QRCode.toBuffer(url,{margin:1,width:240});
+  const pdf=new PDFDocument({size:'A4',margin:48,bufferPages:true,autoFirstPage:false});
+  pdf.registerFont('regular',font);pdf.registerFont('bold',bold);
+  res.setHeader('Content-Type','application/pdf');
+  res.setHeader('Content-Disposition',`attachment; filename="${l.number}.pdf"`);
+  pdf.pipe(res);
+  const W=595.28,H=841.89,L=48,R=547;
+  const drawHeader=()=>{
+   pdf.image(logo,L,34,{fit:[76,62]});
+   pdf.font('bold').fontSize(15).fillColor('#a11b24').text('GOLDEN KEY INFO',138,36,{width:405});
+   pdf.font('regular').fontSize(8).fillColor('#333').text('МАСЪУЛИЯТИ ЧЕКЛАНГАН ЖАМИЯТИ',138,58,{width:405});
+   pdf.fontSize(7.5).text(company.address,138,73,{width:405});
+   pdf.text(`Тел.: ${company.phone}  |  ${company.email}`,138,88,{width:405});
+   pdf.moveTo(L,111).lineTo(R,111).strokeColor('#a11b24').lineWidth(1.5).stroke();
+   pdf.font('regular').fontSize(7.7).fillColor('#333');
+   pdf.text(`СТИР: ${company.tin}  |  МФО: ${company.mfo}  |  Ҳ/р: ${company.account}`,L,119,{width:499});
+   pdf.text(`Банк: ${company.bank}`,L,132,{width:499});
+  };
+  const drawFooter=()=>{
+   pdf.moveTo(L,H-43).lineTo(R,H-43).strokeColor('#ddd').lineWidth(.5).stroke();
+   pdf.font('regular').fontSize(7).fillColor('#666').text('GOLDEN KEY INFO МЧЖ  •  Расмий электрон ҳужжат',L,H-36,{width:499,align:'center',lineBreak:false});
+  };
+  const addPage=()=>{pdf.addPage({size:'A4',margin:48});drawHeader();drawFooter();};
+  addPage();
+  pdf.font('regular').fontSize(9).fillColor('#222').text(`${new Date(l.approvedAt).toLocaleDateString('ru-RU')}    № ${l.number}`,L,161,{width:499});
+  pdf.font('bold').fontSize(9.5);
+  const recipientHeight=pdf.heightOfString(l.recipient,{width:270});
+  pdf.text(l.recipient,277,184,{width:270,align:'right'});
+  let y=Math.max(238,184+recipientHeight+20);
+  pdf.font('bold').fontSize(11);
+  const subjectHeight=pdf.heightOfString(l.subject,{width:499,align:'center'});
+  if(y+subjectHeight>H-175){addPage();y=161;}
+  pdf.text(l.subject,L,y,{width:499,align:'center'});
+  y+=subjectHeight+25;
+  const paragraphs=l.content.split(/\n/);
+  pdf.font('regular').fontSize(10).fillColor('#222');
+  for(const paragraph of paragraphs){
+   const t=paragraph.trim()||' ';
+   const opts={width:499,align:'left',lineGap:4};
+   const lineHeight=pdf.currentLineHeight(true)+4;
+   const words=t.split(/\s+/);
+   let line='';
+   const writeLine=(str)=>{
+    if(y+lineHeight>H-167){addPage();y=162;}
+    pdf.text(str,L,y,{width:499,lineBreak:false});y+=lineHeight;
+   };
+   for(const word of words){
+    const next=line?`${line} ${word}`:word;
+    if(line && pdf.widthOfString(next)>499){writeLine(line);line=word;}else line=next;
+   }
+   if(line)writeLine(line);
+   y+=9;
+  }
+  if(y+116>H-53){addPage();y=164;}
+  y+=20;
+  pdf.font('bold').fontSize(9).fillColor('#222').text('Директор',L,y,{width:95});
+  pdf.font('regular').text('________________',145,y,{width:120});
+  pdf.font('bold').fontSize(9).text('Таджибаев А.И.',275,y,{width:180});
+  pdf.image(qr,460,y-12,{width:78,height:78});
+  pdf.font('regular').fontSize(7).fillColor('#666').text('QR орқали текшириш',449,y+69,{width:100,align:'center'});
+  pdf.end();
  }catch(e){next(e)}
 });
 export default router;
