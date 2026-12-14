@@ -1344,7 +1344,7 @@ export function CaseDetails({ caseId, onBack, onChanged }) {
                 <div>
                   <span>Хизмат ҳақи ставкаси</span>
                   <strong>
-                    {item.serviceFeePercent ?? 4.5}%
+                    {item.serviceFee != null && item.serviceFeeAutoAmount == null ? "Қўлда белгиланган" : `${item.serviceFeePercent ?? 4.5}%`}
                   </strong>
                 </div>
 
@@ -1364,7 +1364,7 @@ export function CaseDetails({ caseId, onBack, onChanged }) {
               <EmptyBlock
                 icon={Landmark}
                 title="Банк жавоби кутилмоқда"
-                text="КАТМ ва гаров мулки текширилиб, банк таклифи танлангандан кейин тасдиқланган сумма ва 4,5% хизмат ҳақи автоматик чиқади."
+                text="КАТМ ва гаров мулки текширилиб, банк таклифи танлангандан кейин тасдиқланган сумма ва белгиланган хизмат ҳақи чиқади."
               />
             )}
           </section>

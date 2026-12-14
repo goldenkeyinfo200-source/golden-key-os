@@ -1416,7 +1416,7 @@ router.post(
       );
 
       const serviceFee =
-        ['REALTOR_SERVICE', 'SALE_PURCHASE', 'APPRAISAL_SERVICE'].includes(data.serviceType)
+        (['REALTOR_SERVICE', 'SALE_PURCHASE', 'APPRAISAL_SERVICE'].includes(data.serviceType) || ['PRIMARY_MORTGAGE', 'SECONDARY_MORTGAGE', 'MICROLOAN'].includes(data.serviceType))
           ? parseAmount(data.serviceFee)
           : null;
 
@@ -1603,7 +1603,7 @@ router.post(
                   ? investorAmount
                   : requestedAmount,
               serviceFee:
-                ['REALTOR_SERVICE', 'SALE_PURCHASE', 'APPRAISAL_SERVICE'].includes(data.serviceType)
+                (['REALTOR_SERVICE', 'SALE_PURCHASE', 'APPRAISAL_SERVICE'].includes(data.serviceType) || ['PRIMARY_MORTGAGE', 'SECONDARY_MORTGAGE', 'MICROLOAN'].includes(data.serviceType))
                   ? serviceFee
                   : null,
               sellerFullName: data.serviceType === 'SALE_PURCHASE' ? normalizeOptional(data.sellerFullName) : null,
@@ -1959,7 +1959,13 @@ router.patch(
           data: {
             serviceType: data.serviceType,
             requestedAmount,
-            serviceFee,
+            serviceFee: ['PRIMARY_MORTGAGE', 'SECONDARY_MORTGAGE', 'MICROLOAN'].includes(data.serviceType) && serviceFee === null && existingCase.approvedAmount != null
+              ? Math.round(Number(existingCase.approvedAmount) * Number(existingCase.serviceFeePercent) / 100)
+              : serviceFee,
+            ...(['PRIMARY_MORTGAGE', 'SECONDARY_MORTGAGE', 'MICROLOAN'].includes(data.serviceType) && (serviceFee === null || existingCase.serviceFee == null || Number(existingCase.serviceFee) !== serviceFee) ? {
+              serviceFeeAutoAmount: serviceFee === null && existingCase.approvedAmount != null
+                ? Math.round(Number(existingCase.approvedAmount) * Number(existingCase.serviceFeePercent) / 100) : null,
+            } : {}),
             bankName: normalizeOptional(data.bankName),
             nextAction: normalizeOptional(data.nextAction),
           },

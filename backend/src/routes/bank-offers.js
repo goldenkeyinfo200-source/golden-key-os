@@ -1,3 +1,4 @@
+import { resolveApprovedFee } from '../services/service-fee.js';
 import { Router } from 'express';
 import { z } from 'zod';
 
@@ -1239,13 +1240,9 @@ router.post(
           const oldCaseStatus =
             existingOffer.case.status;
 
-          const serviceFeePercent = 4.5;
-          const approvedAmount = Number(
-            existingOffer.approvedAmount
-          );
-          const serviceFeeAmount = Math.round(
-            (approvedAmount * serviceFeePercent) / 100
-          );
+          const feeCase = await tx.case.findUniqueOrThrow({ where: { id: existingOffer.caseId } });
+          const fee = resolveApprovedFee(feeCase, existingOffer.approvedAmount);
+
 
           if (existingOffer.bankId) {
             await tx.caseBankAssignment.updateMany({
@@ -1279,11 +1276,7 @@ router.post(
               approvedAmount:
                 existingOffer.approvedAmount,
 
-              serviceFeePercent,
-              serviceFeeAutoAmount:
-                serviceFeeAmount,
-              serviceFee:
-                serviceFeeAmount,
+              ...fee,
 
               status: 'CLIENT_PREAPPROVED',
 
@@ -1326,8 +1319,8 @@ router.post(
                   null,
                 termMonths:
                   existingOffer.termMonths,
-                serviceFeePercent: 4.5,
-                serviceFeeAmount,
+                serviceFeePercent: fee.serviceFeePercent,
+                serviceFeeAmount: fee.serviceFee,
               },
             },
           });

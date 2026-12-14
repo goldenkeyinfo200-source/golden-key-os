@@ -59,6 +59,7 @@ const INITIAL_FORM = {
   address: '',
   serviceType: 'SECONDARY_MORTGAGE',
   requestedAmount: '',
+  creditServiceFee: '',
   bankName: '',
   nextAction: '',
   realtorDirection: 'SELL',
@@ -385,7 +386,8 @@ function NewCaseModal({ open, onClose, onCreated, allowedServiceTypes }) {
           ? form.realtorServiceFee
             ? form.realtorServiceFee.replace(/\s/g, '')
             : null
-          : null,
+          : ['PRIMARY_MORTGAGE', 'SECONDARY_MORTGAGE', 'MICROLOAN'].includes(form.serviceType) && form.creditServiceFee !== ''
+          ? form.creditServiceFee : null,
 
         investorAmount: isInvestorPartnership && form.investorInvestmentAmount
           ? form.investorInvestmentAmount.replace(/\s/g, '')
@@ -965,6 +967,13 @@ function NewCaseModal({ open, onClose, onCreated, allowedServiceTypes }) {
                     />
                   </label>
 
+                  {['PRIMARY_MORTGAGE', 'SECONDARY_MORTGAGE', 'MICROLOAN'].includes(form.serviceType) && (
+                    <label className="field">
+                      <span>Хизмат ҳақи (сўм)</span>
+                      <input value={form.creditServiceFee} onChange={(e) => updateField('creditServiceFee', e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder="Бўш қолса — автоматик 4,5%" disabled={saving}/>
+                      <small>0 — бепул хизмат. Қўлда киритилган сумма банк таклифи танланганда сақланади.</small>
+                    </label>
+                  )}
                   <label className="field">
                     <span>Танланган банк</span>
                     <input
@@ -1440,8 +1449,9 @@ function EditCaseModal({
                   </label>
 
                   <label className="field">
-                    <span>Хизмат ҳақи</span>
+                    <span>Хизмат ҳақи (сўм)</span>
                     <input
+                      placeholder="Бўш қолса — автоматик ҳисоблаш"
                       value={form.serviceFee}
                       onChange={(event) =>
                         update(

@@ -1,3 +1,4 @@
+import { resolveApprovedFee } from '../services/service-fee.js';
 import { Router } from 'express';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { prisma } from '../config/prisma.js';
@@ -68,12 +69,11 @@ router.post('/cases/:caseId/offers/:offerId/select', async (req, res, next) => {
         await tx.caseBankAssignment.updateMany({ where: { caseId: caseItem.id }, data: { status: 'CLOSED' } });
         await tx.caseBankAssignment.updateMany({ where: { caseId: caseItem.id, bankId: offer.bankId }, data: { status: 'SELECTED', respondedAt: new Date() } });
       }
-      const percent = Number((await tx.case.findUnique({ where: { id: caseItem.id }, select: { serviceFeePercent: true } })).serviceFeePercent);
-      const autoAmount = Math.round(Number(offer.approvedAmount) * percent / 100);
+      const feeCase = await tx.case.findUniqueOrThrow({ where: { id: caseItem.id } });
+      const fee = resolveApprovedFee(feeCase, offer.approvedAmount);
       await tx.case.update({ where: { id: caseItem.id }, data: {
         bankName: offer.bankName, approvedAmount: offer.approvedAmount,
-        serviceFeeAutoAmount: autoAmount,
-        // serviceFee қўлда белгиланган бўлиши мумкин — уни ўзгартирмаймиз.
+        ...fee,
         status: 'CLIENT_PREAPPROVED', nextAction: 'Мижоз танлаган банк таклифини кўриб чиқиш',
       } });
       await tx.caseHistory.create({ data: { caseId: caseItem.id, fromStatus: caseItem.status, toStatus: 'CLIENT_PREAPPROVED', note: `Мижоз Mini App орқали ${offer.bankName} таклифини танлади` } });
