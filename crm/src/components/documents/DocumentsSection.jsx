@@ -249,7 +249,9 @@ export function DocumentsSection({ caseId, applicantClientId, onChanged }) {
   const [pageError, setPageError] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [documentType, setDocumentType] = useState('PASSPORT_FRONT');
-  const [selectedFile, setSelectedFile] = useState(null);
+  const [selectedFiles, setSelectedFiles] = useState([]);
+  const [progress, setProgress] = useState(0);
+  const [success, setSuccess] = useState('');
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [scannerAvailable, setScannerAvailable] = useState(false);
@@ -257,9 +259,9 @@ export function DocumentsSection({ caseId, applicantClientId, onChanged }) {
   const [scanning, setScanning] = useState(false);
   const [deletingId, setDeletingId] = useState('');
 
-  const loadDocuments = useCallback(async () => {
+  const loadDocuments = useCallback(async (silent = false) => {
     if (!caseId) return;
-    setLoading(true);
+    if (silent !== true) setLoading(true);
     setPageError('');
     try {
       const data = await apiRequest(`/documents/case/${caseId}`);
@@ -306,7 +308,7 @@ export function DocumentsSection({ caseId, applicantClientId, onChanged }) {
 
   const openModal = () => {
     setDocumentType('PASSPORT_FRONT');
-    setSelectedFile(null);
+    setSelectedFiles([]);
     setUploadError('');
     setModalOpen(true);
     checkScannerAgent();
@@ -315,28 +317,22 @@ export function DocumentsSection({ caseId, applicantClientId, onChanged }) {
   const closeModal = () => {
     if (uploading || scanning) return;
     setModalOpen(false);
-    setSelectedFile(null);
+    setSelectedFiles([]);
     setUploadError('');
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const chooseFile = (event) => {
-    const file = event.target.files?.[0] || null;
+    const files = Array.from(event.target.files || []);
     setUploadError('');
-    if (!file) return setSelectedFile(null);
-
+    setSelectedFiles([]);
     const allowed = ['image/jpeg','image/png','image/webp','application/pdf'];
-    if (!allowed.includes(file.type)) {
-      setUploadError('Фақат JPG, PNG, WEBP ёки PDF файл танланг.');
+    if (files.some(file => !allowed.includes(file.type) || file.size > MAX_FILE_SIZE)) {
+      setUploadError('Фақат JPG, PNG, WEBP ёки PDF; ҳар бири 20 MB гача.');
       event.target.value = '';
       return;
     }
-    if (file.size > MAX_FILE_SIZE) {
-      setUploadError('Файл ҳажми 20 MB дан ошмаслиги керак.');
-      event.target.value = '';
-      return;
-    }
-    setSelectedFile(file);
+    setSelectedFiles(files);
   };
 
   const scanFromComputer = async () => {
@@ -365,7 +361,7 @@ export function DocumentsSection({ caseId, applicantClientId, onChanged }) {
         { type: blob.type || 'image/jpeg' }
       );
 
-      setSelectedFile(scannedFile);
+      setSelectedFiles([scannedFile]);
     } catch (error) {
       setScannerAvailable(false);
       setUploadError(
@@ -379,31 +375,30 @@ export function DocumentsSection({ caseId, applicantClientId, onChanged }) {
 
   const uploadDocument = async (event) => {
     event.preventDefault();
-    if (!selectedFile) {
-      setUploadError('Аввал файл танланг ёки сканердан олинг.');
-      return;
-    }
-
+    if (!selectedFiles.length || uploading) return;
     setUploading(true);
     setUploadError('');
-
+    setSuccess('');
+    setProgress(0);
+    let completed = 0;
     try {
-      const formData = new FormData();
-      formData.append('file', selectedFile);
-      formData.append('type', documentType);
-      if (applicantClientId) formData.append('clientId', applicantClientId);
-
-      await apiRequest(`/documents/case/${caseId}`, {
-        method: 'POST',
-        body: formData,
-      });
-
-      closeModal();
-      await loadDocuments();
-      await onChanged?.();
+      for (const file of selectedFiles) {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('type', documentType);
+        if (applicantClientId) formData.append('clientId', applicantClientId);
+        await apiRequest(`/documents/case/${caseId}`, {method:'POST',body:formData});
+        completed++;
+        setProgress(Math.round(completed / selectedFiles.length * 100));
+      }
+      setModalOpen(false);
+      setSelectedFiles([]);
+      setSuccess(`${completed} та файл муваффақиятли юкланди.`);
     } catch (error) {
-      setUploadError(error.message || 'Ҳужжатни юклаб бўлмади.');
+      setSelectedFiles(selectedFiles.slice(completed));
+      setUploadError(`${completed} та файл юкланди. ${error.message || 'Юклашда хатолик.'}`);
     } finally {
+      await loadDocuments(true);
       setUploading(false);
     }
   };
@@ -414,8 +409,7 @@ export function DocumentsSection({ caseId, applicantClientId, onChanged }) {
     setPageError('');
     try {
       await apiRequest(`/documents/${document.id}`, { method: 'DELETE' });
-      await loadDocuments();
-      await onChanged?.();
+      await loadDocuments(true);
     } catch (error) {
       setPageError(error.message || 'Ҳужжатни ўчириб бўлмади.');
     } finally {
@@ -443,6 +437,7 @@ export function DocumentsSection({ caseId, applicantClientId, onChanged }) {
           </div>
         </div>
 
+        {success ? <div role="status" style={{...S.note, color:'#176b35'}}>{success}</div> : null}
         {pageError ? (
           <div style={{...S.note,background:'#fff1f2',color:'#a61b29'}}>
             {pageError}
@@ -544,6 +539,7 @@ export function DocumentsSection({ caseId, applicantClientId, onChanged }) {
                   <input
                     ref={fileInputRef}
                     type="file"
+                    multiple
                     accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
                     onChange={chooseFile}
                     disabled={uploading || scanning}
@@ -551,12 +547,12 @@ export function DocumentsSection({ caseId, applicantClientId, onChanged }) {
                   />
                   <UploadCloud size={30} color="#ef233c"/>
 
-                  {selectedFile ? (
+                  {selectedFiles.length ? (
                     <>
                       <strong style={{fontSize:12,maxWidth:'100%',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>
-                        {selectedFile.name}
+                        {selectedFiles.map(file => file.name).join(', ')}
                       </strong>
-                      <span style={{fontSize:11,color:'#7b7f86'}}>{fileSizeLabel(selectedFile)}</span>
+                      <span style={{fontSize:11,color:'#7b7f86'}}>{selectedFiles.length} та файл</span>
                     </>
                   ) : (
                     <>
@@ -596,9 +592,9 @@ export function DocumentsSection({ caseId, applicantClientId, onChanged }) {
                 </div>
               ) : null}
 
-              {selectedFile ? (
+              {selectedFiles.length ? (
                 <div style={{...S.note,background:'#effaf3',color:'#176b35'}}>
-                  Тайёр файл: <strong>{selectedFile.name}</strong> · {fileSizeLabel(selectedFile)}
+                  Тайёр файл: <strong>{selectedFiles.map(file => file.name).join(', ')}</strong> · {selectedFiles.length} та файл
                 </div>
               ) : null}
 
@@ -623,16 +619,16 @@ export function DocumentsSection({ caseId, applicantClientId, onChanged }) {
 
                 <button
                   type="submit"
-                  disabled={uploading || scanning || !selectedFile}
+                  disabled={uploading || scanning || !selectedFiles.length}
                   style={{
                     ...S.redBtn,
-                    opacity: uploading || scanning || !selectedFile ? .55 : 1,
-                    cursor: uploading || scanning || !selectedFile ? 'not-allowed' : 'pointer',
+                    opacity: uploading || scanning || !selectedFiles.length ? .55 : 1,
+                    cursor: uploading || scanning || !selectedFiles.length ? 'not-allowed' : 'pointer',
                   }}
                 >
                   {uploading ? (
                     <>
-                      <LoaderCircle className="spin" size={16}/> Юкланмоқда...
+                      <LoaderCircle className="spin" size={16}/> Юкланмоқда... {progress}%
                     </>
                   ) : (
                     <>

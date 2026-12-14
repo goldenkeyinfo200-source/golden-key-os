@@ -938,7 +938,8 @@ function Dashboard({ user, onLogout }) {
 
   return (
     <div className="app">
-      <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
+      <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`} style={{height:'100dvh',maxHeight:'100dvh',overflowY:'auto',overscrollBehaviorY:'contain',boxSizing:'border-box'}}>
+        <style>{`.sidebar > nav { flex-shrink: 0; } .sidebar > .brand, .sidebar > .sidebar-user { flex-shrink: 0; }`}</style>
         <div className="brand">
           <img src="/golden-key-logo.png" alt="Golden Key Info" />
 
