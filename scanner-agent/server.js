@@ -13,7 +13,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 17831);
 const ALLOWED_ORIGINS = new Set(
   (process.env.ALLOWED_ORIGINS ||
-    'https://crm-production-eced.up.railway.app,http://localhost:5173,http://127.0.0.1:5173')
+    'https://crm-production-8db4.up.railway.app,https://crm-production-eced.up.railway.app,http://localhost:5173,http://127.0.0.1:5173')
     .split(',')
     .map((x) => x.trim())
     .filter(Boolean)
